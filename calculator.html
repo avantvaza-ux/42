@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@200;300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #9a9a96;
+    --accent: #1a1a1a;
+    --op-bg: #efefeb;
+    --eq-bg: #1a1a1a;
+    --eq-text: #f5f4f0;
+    --border: #e8e7e2;
+    --shadow: 0 2px 40px rgba(0,0,0,0.07);
+  }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .calc {
+    background: var(--surface);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
+    padding: 28px;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border: 1px solid var(--border);
+  }
+
+  .display {
+    padding: 8px 4px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    min-height: 88px;
+    justify-content: flex-end;
+  }
+
+  .history {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 300;
+    min-height: 18px;
+    letter-spacing: 0.02em;
+    transition: opacity 0.2s;
+  }
+
+  .current {
+    font-family: 'DM Mono', monospace;
+    font-size: 42px;
+    font-weight: 400;
+    color: var(--text);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    transition: font-size 0.1s;
+  }
+
+  .current.small { font-size: 28px; }
+  .current.xsmall { font-size: 20px; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: -4px 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  button {
+    border: none;
+    cursor: pointer;
+    border-radius: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    font-weight: 400;
+    height: 58px;
+    transition: background 0.12s, transform 0.08s, box-shadow 0.12s;
+    outline: none;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    background: var(--op-bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:active { transform: scale(0.95); }
+
+  .btn-num {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .btn-num:hover { background: #fafaf7; box-shadow: 0 1px 8px rgba(0,0,0,0.05); }
+
+  .btn-op {
+    background: var(--op-bg);
+    font-size: 18px;
+  }
+  .btn-op:hover { background: #e5e4df; }
+
+  .btn-clear {
+    background: #fce8e8;
+    color: #c0392b;
+  }
+  .btn-clear:hover { background: #f8d7d7; }
+
+  .btn-eq {
+    background: var(--eq-bg);
+    color: var(--eq-text);
+    font-size: 20px;
+  }
+  .btn-eq:hover { background: #2d2d2d; }
+
+  .btn-zero { grid-column: span 2; }
+
+  .btn-active {
+    background: #e8e7e2 !important;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.08);
+  }
+</style>
+</head>
+<body>
+<div class="calc">
+  <div class="display">
+    <div class="history" id="history"></div>
+    <div class="current" id="current">0</div>
+  </div>
+  <div class="divider"></div>
+  <div class="grid">
+    <button class="btn-clear" onclick="clearAll()">AC</button>
+    <button class="btn-op" onclick="toggleSign()">+/−</button>
+    <button class="btn-op" onclick="percent()">%</button>
+    <button class="btn-op" onclick="setOp('/')">÷</button>
+
+    <button class="btn-num" onclick="input('7')">7</button>
+    <button class="btn-num" onclick="input('8')">8</button>
+    <button class="btn-num" onclick="input('9')">9</button>
+    <button class="btn-op" onclick="setOp('*')">×</button>
+
+    <button class="btn-num" onclick="input('4')">4</button>
+    <button class="btn-num" onclick="input('5')">5</button>
+    <button class="btn-num" onclick="input('6')">6</button>
+    <button class="btn-op" onclick="setOp('-')">−</button>
+
+    <button class="btn-num" onclick="input('1')">1</button>
+    <button class="btn-num" onclick="input('2')">2</button>
+    <button class="btn-num" onclick="input('3')">3</button>
+    <button class="btn-op" onclick="setOp('+')">+</button>
+
+    <button class="btn-num btn-zero" onclick="input('0')">0</button>
+    <button class="btn-num" onclick="inputDot()">.</button>
+    <button class="btn-eq" onclick="calculate()">=</button>
+  </div>
+</div>
+
+<script>
+  let current = '0';
+  let prev = null;
+  let op = null;
+  let freshResult = false;
+  let activeOpBtn = null;
+
+  const display = document.getElementById('current');
+  const history = document.getElementById('history');
+
+  function updateDisplay() {
+    display.textContent = current;
+    display.className = 'current';
+    if (current.length > 10) display.classList.add('xsmall');
+    else if (current.length > 7) display.classList.add('small');
+  }
+
+  function input(val) {
+    if (freshResult) { current = val; freshResult = false; }
+    else if (current === '0') current = val;
+    else if (current.length < 12) current += val;
+    updateDisplay();
+  }
+
+  function inputDot() {
+    if (freshResult) { current = '0.'; freshResult = false; }
+    else if (!current.includes('.')) current += '.';
+    updateDisplay();
+  }
+
+  function clearAll() {
+    current = '0'; prev = null; op = null; freshResult = false;
+    history.textContent = '';
+    clearOpHighlight();
+    updateDisplay();
+  }
+
+  function toggleSign() {
+    if (current !== '0') current = current.startsWith('-') ? current.slice(1) : '-' + current;
+    updateDisplay();
+  }
+
+  function percent() {
+    current = String(parseFloat(current) / 100);
+    updateDisplay();
+  }
+
+  function clearOpHighlight() {
+    if (activeOpBtn) { activeOpBtn.classList.remove('btn-active'); activeOpBtn = null; }
+  }
+
+  function setOp(o) {
+    clearOpHighlight();
+    if (op && !freshResult) calculate(true);
+    prev = parseFloat(current);
+    op = o;
+    freshResult = true;
+    const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+' };
+    history.textContent = `${prev} ${symbols[o]}`;
+    // highlight active op button
+    const btns = document.querySelectorAll('.btn-op');
+    btns.forEach(b => { if (b.textContent === symbols[o]) { b.classList.add('btn-active'); activeOpBtn = b; } });
+  }
+
+  function calculate(chain = false) {
+    if (op === null || prev === null) return;
+    const a = prev, b = parseFloat(current);
+    const symbols = { '/': '÷', '*': '×', '-': '−', '+': '+' };
+    let result;
+    if (op === '/') result = b !== 0 ? a / b : 'Ошибка';
+    else if (op === '*') result = a * b;
+    else if (op === '-') result = a - b;
+    else if (op === '+') result = a + b;
+
+    if (!chain) history.textContent = `${a} ${symbols[op]} ${b} =`;
+
+    current = result === 'Ошибка' ? 'Ошибка' : String(parseFloat(result.toFixed(10)));
+    if (!chain) { op = null; prev = null; clearOpHighlight(); }
+    freshResult = true;
+    updateDisplay();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') input(e.key);
+    else if (e.key === '.') inputDot();
+    else if (e.key === '+') setOp('+');
+    else if (e.key === '-') setOp('-');
+    else if (e.key === '*') setOp('*');
+    else if (e.key === '/') { e.preventDefault(); setOp('/'); }
+    else if (e.key === 'Enter' || e.key === '=') calculate();
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === 'Backspace') {
+      if (current.length > 1) current = current.slice(0, -1);
+      else current = '0';
+      updateDisplay();
+    }
+  });
+</script>
+</body>
+</html>
